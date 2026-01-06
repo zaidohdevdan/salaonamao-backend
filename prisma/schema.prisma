@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  GESTION
+  ADMIN
+  BARBER
+  CLIENT
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  passwordHash  String
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+
+  professionals Professional[]
+  managedSalons UserOnSalon[]
+
+  bookings Booking[] @relation("CustomerBookings")
+}
+
+model Salon {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  phone       String?
+  address     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  professionalsOnSalon ProfessionalOnSalon[]
+  managers             UserOnSalon[]
+  bookings             Booking[]
+  services             Service[]
+}
+
+model UserOnSalon {
+  userId  Int
+  salonId Int
+
+  user  User  @relation(fields: [userId], references: [id])
+  salon Salon @relation(fields: [salonId], references: [id])
+
+  @@id([userId, salonId])
+}
+
+model Professional {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  salons   ProfessionalOnSalon[]
+  bookings Booking[]
+}
+
+model ProfessionalOnSalon {
+  professionalId Int
+  salonId        Int
+
+  professional Professional @relation(fields: [professionalId], references: [id])
+  salon        Salon        @relation(fields: [salonId], references: [id])
+
+  @@id([professionalId, salonId])
+}
+
+model Service {
+  id              Int      @id @default(autoincrement())
+  name            String
+  salonId         Int
+  description     String?
+  priceCents      Int // duration in minutes
+  durationMinutes Int
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  salon Salon @relation(fields: [salonId], references: [id])
+
+  bookings Booking[]
+}
+
+model Booking {
+  id             Int           @id @default(autoincrement())
+  salonId        Int
+  professionalId Int
+  customerId     Int
+  serviceId      Int
+  startTime      DateTime
+  endTime        DateTime
+  status         BookingStatus @default(PENDING)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  salon        Salon        @relation(fields: [salonId], references: [id])
+  professional Professional @relation(fields: [professionalId], references: [id])
+  customer     User         @relation("CustomerBookings", fields: [customerId], references: [id])
+  service      Service      @relation(fields: [serviceId], references: [id])
+
+  @@index([professionalId, startTime, endTime])
+  @@index([customerId, startTime])
+  @@index([salonId, startTime])
+}
